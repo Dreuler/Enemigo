@@ -15,7 +15,7 @@ public class EnemyPatrolChase : MonoBehaviour
     [SerializeField] private Transform targetCharacter;
     [SerializeField] private float chaseSpeed = 5f;
     [SerializeField] private float minDistance = 1.5f;      // no avanza si esta mas cerca que esto
-
+     
     [Header("Deteccion (Looking)")]
     [Range(1f, 360f)]
     [SerializeField] private float fieldOfView = 90f;       // angulo total del campo visual
@@ -26,8 +26,10 @@ public class EnemyPatrolChase : MonoBehaviour
     [SerializeField] private float loseDistance = 15f;      // X (opcion A): max. distancia al personaje
 
     [Header("Otros")]
+    [SerializeField] private bool useTerritory = false;
     [SerializeField] private float turnSpeed = 8f;
-
+    [SerializeField] private float loseDelay = 3f;   // segundos fuera de rango antes de soltarlo
+private float lostTimer;
     private Estado estado = Estado.Patrullando;
     private Vector3 target;        // destino actual del PingPong
     private Vector3 returnPoint;   // punto del segmento al que debe volver
@@ -55,10 +57,9 @@ public class EnemyPatrolChase : MonoBehaviour
         switch (estado)
         {
             case Estado.Patrullando:
-                PingPong();
-                if (Looking()) estado = Estado.Persiguiendo;
-                break;
-
+           PingPong();
+              if (Looking()) { lostTimer = 0f; estado = Estado.Persiguiendo; }
+                 break;
             case Estado.Persiguiendo:
                 Follower();
                 if (DebeAbandonar())
@@ -122,18 +123,27 @@ public class EnemyPatrolChase : MonoBehaviour
     // ---------------- Condicion de abandono ----------------
     // Combina B (enemigo fuera de su territorio) y A (personaje demasiado lejos).
 
-    private bool DebeAbandonar()
+  private bool DebeAbandonar()
+{
+    // B: territorio (opcional)
+          if (useTerritory)
     {
-        // B: distancia del enemigo al punto mas cercano del segmento A-B
         Vector3 closest = ClosestPointOnPatrol(transform.position);
         Vector3 fromRoute = closest - transform.position;
         fromRoute.y = 0f;
         if (fromRoute.sqrMagnitude > territoryRadius * territoryRadius) return true;
-
-        // A: el personaje se alejo demasiado
-        if (targetCharacter == null) return true;
-        return FlatDelta(targetCharacter.position).sqrMagnitude > loseDistance * loseDistance;
     }
+
+    // A: el personaje se alejo demasiado durante 'loseDelay' segundos seguidos
+    if (targetCharacter == null) return true;
+
+    bool tooFar = FlatDelta(targetCharacter.position).sqrMagnitude > loseDistance * loseDistance;
+    if (tooFar) lostTimer += Time.deltaTime;
+    else lostTimer = 0f;
+
+    return lostTimer >= loseDelay;
+}
+    
 
     // Punto mas cercano de 'p' sobre el segmento A-B (proyeccion con Dot + Clamp01)
     private Vector3 ClosestPointOnPatrol(Vector3 p)
