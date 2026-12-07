@@ -1,5 +1,7 @@
 using UnityEngine;
-
+// Anthony Felix Villegas  LLanos 
+// Materia : Diseño y Animacion 
+// ING : Alejadnro Falcones 
 // Enemigo: Patrulla (PingPong A<->B) -> Detecta (Looking) -> Persigue (Follower)
 //          -> Abandona (territorio / distancia) -> Regresa al segmento A-B -> Patrulla.
 public class EnemyPatrolChase : MonoBehaviour
@@ -107,7 +109,7 @@ private float lostTimer;
         float sqrDist = toTarget.sqrMagnitude;
 
         if (sqrDist > detectionDistance * detectionDistance) return false;  // fuera de alcance
-        if (sqrDist < 0.0001f) return true;   // distancia cero: no se puede normalizar; esta encima
+        if (sqrDist < 0.0001f) return true;   // distancia cero: no se puede normalizar; esta encima :D
 
         Vector3 fwd = transform.forward;
         fwd.y = 0f;
