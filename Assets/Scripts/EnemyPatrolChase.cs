@@ -6,12 +6,19 @@ using UnityEngine;
 //          -> Abandona (territorio / distancia) -> Regresa al segmento A-B -> Patrulla.
 public class EnemyPatrolChase : MonoBehaviour
 {
-    private enum Estado { Patrullando, Persiguiendo, Regresando }
+    private enum Estado { Patrullando, Pausa, Persiguiendo, Buscando, Regresando }
 
     [Header("Patrulla (PingPong)")]
     [SerializeField] private Transform posA;
     [SerializeField] private Transform posB;
     [SerializeField] private float speed = 3f;
+
+    [Header("Pausas")]
+    [Tooltip("Segundos que se queda quieto al llegar a PosA o PosB.")]
+    [SerializeField] private float tiempoPausa = 2f;
+    [Tooltip("Segundos que se queda quieto 'buscando' al perder al jugador antes de regresar.")]
+    [SerializeField] private float pausaAlPerderJugador = 1.5f;
+    private float temporizadorPausa;
 
     [Header("Persecucion (Follower)")]
     [SerializeField] private Transform targetCharacter;
@@ -62,13 +69,29 @@ private float lostTimer;
            PingPong();
               if (Looking()) { lostTimer = 0f; estado = Estado.Persiguiendo; }
                  break;
+
+            case Estado.Pausa:
+                // Quieto en el extremo, pero sigue vigilando
+                temporizadorPausa += Time.deltaTime;
+                if (Looking()) { lostTimer = 0f; estado = Estado.Persiguiendo; }
+                else if (temporizadorPausa >= tiempoPausa) estado = Estado.Patrullando;
+                break;
+
             case Estado.Persiguiendo:
                 Follower();
                 if (DebeAbandonar())
                 {
                     returnPoint = ClosestPointOnPatrol(transform.position);
-                    estado = Estado.Regresando;
+                    temporizadorPausa = 0f;
+                    estado = Estado.Buscando;
                 }
+                break;
+
+            case Estado.Buscando:
+                // Pausa tras perder al jugador; si lo vuelve a ver, lo persigue otra vez
+                temporizadorPausa += Time.deltaTime;
+                if (Looking()) { lostTimer = 0f; estado = Estado.Persiguiendo; }
+                else if (temporizadorPausa >= pausaAlPerderJugador) estado = Estado.Regresando;
                 break;
 
             case Estado.Regresando:
@@ -84,7 +107,13 @@ private float lostTimer;
     private void PingPong()
     {
         if (MoveTo(target, speed))
+        {
             target = (target == posB.position) ? posA.position : posB.position;
+
+            // Llego a un extremo: hace una pausa
+            temporizadorPausa = 0f;
+            estado = Estado.Pausa;
+        }
     }
 
     private void Follower()
